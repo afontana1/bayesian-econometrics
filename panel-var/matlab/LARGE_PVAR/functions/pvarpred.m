@@ -1,0 +1,38 @@
+function [yyy] = pvarpred(theta_update,chol_var_beta,chol_var_y,M,K,p,y_t,x_f,nfore,irep,KSI_ALL,K_state)
+
+
+Y_hat = 0;                  
+% Draw from the posterior of the coefficients, theta
+beta_sim  = KSI_ALL*(theta_update);% + chol_var_beta*randn(K_state,1));
+bbtemp = beta_sim(M+1:K);  % get the draw of B(t) at time i=1,...,T  (exclude intercept)
+splace = 0;
+biga=0;
+for ii = 1:p                        
+    for iii = 1:M              
+        biga(iii,(ii-1)*M+1:ii*M) = bbtemp(splace+1:splace+M,1)';
+        splace = splace + M;       
+    end
+end
+beta_fore = [beta_sim(1:M)' ; biga'];
+
+% Now create forecast for h=1
+X_FORE = [1 y_t(irep,:) x_f(irep,1:M*(p-1))];
+Y_hat = X_FORE*beta_fore + randn(1,M)*chol_var_y;
+% y_fore{ss,1}(1,:,k,sim) = Y_hat;
+yyy(1,:) = Y_hat;
+% Now do forecasts for h>1
+for ii = 1:nfore-1
+    if ii <= p   % if h<=p (number of lags)       
+        X_new_temp = [1 Y_hat X_FORE(:,2:M*(p-ii)+1)];                    
+        Y_temp = X_new_temp*beta_fore + randn(1,M)*chol_var_y;                           
+        Y_hat = [Y_temp, Y_hat];
+    else  % if h>p (number of lags)    
+        X_new_temp = [1 Y_hat(:,1:M*p)];                           
+        Y_temp = X_new_temp*beta_fore + randn(1,M)*chol_var_y;
+        Y_hat = [Y_temp, Y_hat];
+    end
+    % This cell array saves the draws from all forecast   
+    % horizons, from all model sizes.
+%     y_fore{ss,1}(ii+1,:,k,sim) = Y_temp;
+yyy(ii+1,:) = Y_temp;
+end

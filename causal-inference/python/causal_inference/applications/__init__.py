@@ -1,0 +1,1 @@
+"""Empirical example entry points."""
